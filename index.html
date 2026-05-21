@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Evolução Inteligente - FUNCERN</title>
+    <!-- Tailwind CSS para Estilização Premium -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chart.js para Visualização Gráfica -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            dark: '#09090b',
+                            card: '#18181b',
+                            border: '#27272a',
+                            accent: '#deff9a',
+                            accentHover: '#c5e67f',
+                            textMuted: '#a1a1aa'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&family=JetBrains+Mono&display=swap');
+        body {
+            font-family: 'Urbanist', sans-serif;
+            background-color: #09090b;
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #18181b;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col pb-12">
+
+    <!-- NOTIFICAÇÃO CUSTOMIZADA (Substitui o alert()) -->
+    <div id="customAlert" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 transform scale-90 opacity-0 pointer-events-none transition-all duration-300">
+        <div class="bg-brand-card border border-brand-border px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
+            <span id="alertIcon" class="text-brand-accent"><i class="fa-solid fa-circle-info"></i></span>
+            <p id="alertMessage" class="text-sm font-semibold text-white"></p>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMAÇÃO (Substitui o confirm()) -->
+    <div id="customConfirmModal" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-6 hidden">
+        <div class="bg-brand-card border border-brand-border max-w-md w-full p-6 rounded-2xl space-y-6">
+            <div class="space-y-2">
+                <h3 id="confirmTitle" class="text-lg font-bold text-white">Confirmação</h3>
+                <p id="confirmMessage" class="text-sm text-brand-textMuted"></p>
+            </div>
+            <div class="flex justify-end gap-3">
+                <button id="btnConfirmCancel" class="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold rounded-lg transition">Cancelar</button>
+                <button id="btnConfirmProceed" class="px-4 py-2 bg-brand-accent hover:bg-brand-accentHover text-brand-dark text-xs font-bold rounded-lg transition">Proceder</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CABEÇALHO -->
+    <header class="border-b border-brand-border bg-brand-card/50 backdrop-blur sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-accent flex items-center justify-center text-brand-dark">
+                    <i class="fa-solid fa-robot text-lg font-bold"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Evolução Integrada com IA</h1>
+                    <p class="text-xs text-brand-textMuted font-mono uppercase tracking-widest">[ telemetria gemini + firestore ]</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3 flex-wrap">
+                <!-- Modo de Sincronização -->
+                <span id="syncIndicator" class="px-3 py-1.5 bg-zinc-900 border border-brand-border text-[11px] font-mono rounded-lg flex items-center gap-2 text-brand-textMuted">
+                    <i id="syncDot" class="fa-solid fa-circle text-amber-500 animate-pulse"></i>
+                    <span id="syncText">A Conectar Cloud...</span>
+                </span>
+                
+                <button onclick="triggerImport()" class="px-3 py-1.5 bg-brand-border hover:bg-zinc-800 text-xs font-semibold rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-file-import"></i> Importar JSON
+                </button>
+                <input type="file" id="importFile" class="hidden" accept=".json" onchange="importState(event)">
+                
+                <button onclick="exportState()" class="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold rounded-lg transition flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i> Backup JSON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-6 mt-8 w-full flex-grow grid grid-cols-1 lg:grid-cols-12 gap-8">
+        
+        <!-- COLUNA ESQUERDA: DASHBOARD & GRÁFICOS (8 colunas) -->
+        <div class="lg:col-span-8 flex flex-col gap-8">
+            
+            <!-- METRICAS DE TOPO -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-brand-card border border-brand-border p-5 rounded-2xl">
+                    <p class="text-xs text-brand-textMuted uppercase tracking-wider font-semibold">Aproveitamento Global</p>
+                    <div class="flex items-baseline gap-2 mt-2">
+                        <span id="metricGlobalScore" class="text-3xl font-bold text-brand-accent">0%</span>
+                        <span id="metricRatio" class="text-sm text-brand-textMuted">(0/0 questões)</span>
+                    </div>
+                </div>
+                <div class="bg-brand-card border border-brand-border p-5 rounded-2xl">
+                    <p class="text-xs text-brand-textMuted uppercase tracking-wider font-semibold">Provas Registadas</p>
+                    <div class="flex items-baseline gap-2 mt-2">
+                        <span id="metricTotalExams" class="text-3xl font-bold text-white">0</span>
+                        <span class="text-xs text-brand-textMuted">no total</span>
+                    </div>
+                </div>
+                <div class="bg-brand-card border border-brand-border p-5 rounded-2xl">
+                    <p class="text-xs text-brand-textMuted uppercase tracking-wider font-semibold">Tópico Crítico</p>
+                    <div class="flex items-baseline gap-2 mt-2">
+                        <span id="metricCriticalTopic" class="text-sm font-bold text-green-400 truncate max-w-full">Sem lacunas críticas</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GRÁFICO DE EVOLUÇÃO -->
+            <div class="bg-brand-card border border-brand-border p-6 rounded-2xl">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-lg font-bold"><i class="fa-solid fa-chart-line text-brand-accent mr-2"></i>Curva de Desempenho</h2>
+                    <span class="text-xs font-mono text-brand-textMuted uppercase">[ evolução histórica ]</span>
+                </div>
+                <div class="h-64 relative">
+                    <canvas id="evolutionChart"></canvas>
+                </div>
+            </div>
+
+            <!-- TABELA DE PROVABILIDADES E ASSUNTOS -->
+            <div class="bg-brand-card border border-brand-border p-6 rounded-2xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-bold"><i class="fa-solid fa-brain text-brand-accent mr-2"></i>Preditor de Temas & Frequência</h2>
+                    <span class="text-xs text-brand-textMuted">[ dados preditivos baseados nos exames ]</span>
+                </div>
+                <p class="text-xs text-brand-textMuted mb-6 leading-relaxed">
+                    A prioridade de estudo avalia o peso de recorrência dos temas cruzado com o seu desempenho, divididos por disciplina e ordenados por hierarquia de necessidade.
+                </p>
+                
+                <!-- Container de Tabelas Separadas por Disciplina -->
+                <div class="space-y-8" id="probabilityTablesContainer">
+                    <!-- Inserido dinamicamente via JS -->
+                </div>
+            </div>
+
+            <!-- HISTÓRICO DE EXAMES -->
+            <div class="bg-brand-card border border-brand-border p-6 rounded-2xl">
+                <h2 class="text-lg font-bold mb-4"><i class="fa-solid fa-history text-brand-accent mr-2"></i>Histórico de Provas</h2>
+                <div class="overflow-y-auto max-h-64 custom-scrollbar space-y-3" id="examsTimeline">
+                    <!-- Inserido dinamicamente -->
+                </div>
+            </div>
+
+        </div>
+
+        <!-- COLUNA DIREITA: FORMULÁRIOS & RECOMENDAÇÕES (4 colunas) -->
+        <div class="lg:col-span-4 flex flex-col gap-8">
+            
+            <!-- CORREÇÃO AUTOMÁTICA COM IA -->
+            <div class="bg-brand-card border border-brand-accent p-6 rounded-2xl relative overflow-hidden shadow-lg">
+                <div class="absolute -right-8 -top-8 w-24 h-24 bg-brand-accent/5 rounded-full blur-xl"></div>
+                <h2 class="text-lg font-bold mb-1 flex items-center gap-2 text-white">
+                    <i class="fa-solid fa-wand-magic-sparkles text-brand-accent"></i>
+                    Corretor com IA (Gemini)
+                </h2>
+                <p class="text-xs text-brand-textMuted mb-4 leading-relaxed">
+                    Anexa o PDF do caderno de prova e indica o teu gabarito. O Gemini irá extrair as questões, deduzir as categorias corretas e atualizar a sua base de dados.
+                </p>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-brand-textMuted uppercase mb-1">Caderno de Prova (PDF)</label>
+                        <div class="relative border-2 border-dashed border-brand-border rounded-xl p-4 hover:border-brand-accent transition flex flex-col items-center justify-center bg-zinc-900/50 cursor-pointer">
+                            <input type="file" id="pdfFile" accept=".pdf" class="absolute inset-0 opacity-0 cursor-pointer">
+                            <i class="fa-solid fa-cloud-arrow-up text-brand-accent text-2xl mb-2"></i>
+                            <span id="fileName" class="text-xs font-medium text-brand-textMuted truncate max-w-full text-center">Selecionar PDF</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-brand-textMuted uppercase mb-1">Teu Gabarito</label>
+                        <textarea id="userGabarito" rows="2" placeholder="Ex: 11.A, 12.B, 13.C ou C, B, A, C" class="w-full bg-zinc-900 border border-brand-border rounded-xl px-4 py-3 text-xs focus:outline-none focus:border-brand-accent font-mono resize-none"></textarea>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-brand-textMuted uppercase mb-1">Nome da Prova</label>
+                            <input type="text" id="aiExamName" placeholder="Ex: CREA-RN 2024" class="w-full bg-zinc-900 border border-brand-border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-brand-accent">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-brand-textMuted uppercase mb-1">Matéria Principal</label>
+                            <select id="aiSubject" class="w-full bg-zinc-900 border border-brand-border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-brand-accent">
+                                <option value="Língua Portuguesa">Português</option>
+                                <option value="Informática">Informática</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button id="btnAiProcess" onclick="analisarProvaComIA()" class="w-full py-3 bg-brand-accent hover:bg-brand-accentHover text-brand-dark font-bold rounded-xl transition text-xs flex items-center justify-center gap-2">
+                        <i id="aiSpinner" class="fa-solid fa-spinner animate-spin hidden"></i>
+                        <span id="aiBtnText">Processar Prova com IA</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- PLANO DE ESTUDOS INTELIGENTE (GERADO AUTO) -->
+            <div class="bg-brand-card border border-brand-border p-6 rounded-2xl relative overflow-hidden">
+                <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-white">
+                    <i class="fa-solid fa-lightbulb text-brand-accent"></i>
+                    Dicas de Retífica Técnica
+                </h2>
+                <div id="recommendationsContainer" class="space-y-4">
+                    <!-- Gerado de forma dinâmica com base nos erros -->
+                </div>
+            </div>
+
+            <!-- LIMPAR BASE DE DADOS -->
+            <div class="bg-zinc-950 border border-brand-border p-4 rounded-xl flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-white">Ressetar Dados Locais</p>
+                    <p class="text-[10px] text-brand-textMuted">Restaura os valores para o padrão inicial.</p>
+                </div>
+                <button onclick="resetToDefault()" class="px-3 py-1.5 bg-red-950 hover:bg-red-900 text-red-200 text-xs rounded-lg transition font-semibold">
+                    Resetar
+                </button>
+            </div>
+
+        </div>
+
+    </main>
+
+    <footer class="max-w-7xl mx-auto px-6 mt-12 w-full text-center text-xs text-brand-textMuted border-t border-brand-border pt-6">
+        <p>Dashboard de Telemetria — FUNCERN & Gemini API. Desenvolvido para rastreamento preciso de lacunas de estudo.</p>
+    </footer>
+
+    <!-- IMPORTS FIREBASE v11 (ES Modules) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // CONFIGURAÇÕES GLOBAIS DE SISTEMA
+        window.SYSTEM_TOPICS = {
+            "Língua Portuguesa": [
+                { id: "sintaxe-oracao", name: "Sintaxe: Oração e Período", tip: "Evite confundir as orações subordinadas adjetivas (introduzidas por pronome relativo) com as substantivas (introduzidas por conjunção integrante)." },
+                { id: "que-funcoes", name: "Funções da Palavra 'QUE'", tip: "Substitua o 'QUE' por 'o qual' para comprovar se é pronome relativo, ou substitua a oração inteira por 'ISTO' para testar se é conjunção integrante." },
+                { id: "adjetiva-restritiva", name: "Subordinadas Adjetivas (Restritivas/Explicativas)", tip: "As orações explicativas exigem o isolamento por vírgulas. As restritivas delimitam o sentido e não levam pontuação." },
+                { id: "coesao-elipse", name: "Coesão por Elipse / Zeugma", tip: "O apagamento elegante de verbos ou termos nominais já citados é uma ferramenta frequente para testar a sua atenção." },
+                { id: "conjuncao-entretanto", name: "Conjunções Coordenativas (Adversativas)", tip: "Conjunções como 'entretanto', 'todavia' e 'contudo' introduzem contraposição lógica e unem orações independentes." },
+                { id: "regencia-implicar", name: "Regência do Verbo Implicar", tip: "O verbo implicar no sentido de 'acarretar/trazer consequências' é transitivo direto (não utilize a preposição 'em')." },
+                { id: "agente-passiva", name: "Vozes Verbais (Agente da Passiva)", tip: "O agente da passiva indica quem pratica a ação na voz passiva analítica. Cuidado para não o confundir com complemento nominal." },
+                { id: "complemento-nominal", name: "Complemento Nominal", tip: "O complemento nominal sempre completa um substantivo abstrato, adjetivo ou advérbio, assumindo um papel passivo em relação ao nome." },
+                { id: "sinonimos", name: "Sinónimos e Vocabulário Contextual", tip: "Atenção a termos técnicos como conurbação, que indica a expansão e junção física de áreas metropolitanas." }
+            ],
+            "Informática": [
+                { id: "windows-menus", name: "Windows 10: Caminhos do Painel/Configurações", tip: "Para acessar as propriedades do dispositivo, utilize o caminho: Iniciar > Configurações > Sistema > Sobre." },
+                { id: "excel-maior", name: "Excel: Função =MAIOR()", tip: "Lembre-se que o segundo argumento indica a posição desejada (ex: 5 para o quinto maior valor da lista)." },
+                { id: "chrome-atalhos", name: "Chrome: Atalhos de Teclado", tip: "Utilize 'Ctrl+Shift+T' para restaurar a última aba fechada por engano." },
+                { id: "edge-recursos", name: "Edge: Recursos de Interface", tip: "O navegador possui suporte nativo ao recurso de Tela Dividida (Split Screen)." },
+                { id: "seguranca-ssl", name: "Segurança: Protocolo SSL/HTTPS", tip: "O certificado SSL garante a criptografia e integridade de ponta a ponta dos dados transmitidos entre utilizador e servidor." },
+                { id: "seguranca-malware", name: "Malware: Rootkits", tip: "O Rootkit é projetado especificamente para ocultar a presença de invasores e atividades maliciosas no sistema." },
+                { id: "redes-ipconfig", name: "Redes: Prompt de Comando (IP)", tip: "Utilize o comando 'ipconfig' no Prompt de Comando do Windows para verificar as definições do seu adaptador de rede." },
+                { id: "cloud-hibrida", name: "Computação em Nuvem (Híbrida)", tip: "A nuvem híbrida mescla recursos locais de armazenamento privado com provedores de nuvem pública." },
+                { id: "windows-pastas", name: "Windows: Caracteres Proibidos", tip: "Não é permitido nomear pastas utilizando os caracteres: \\ / : * ? \" < > |" }
+            ]
+        };
+
+        const DEFAULT_EXAMS = [
+            {
+                id: "1",
+                date: "11/05/2026",
+                name: "Simulado Currais Novos 2024",
+                subject: "Informática",
+                correct: 4,
+                total: 5,
+                topicsChecked: [
+                    { id: "windows-pastas", isCorrect: true },
+                    { id: "excel-maior", isCorrect: true },
+                    { id: "chrome-atalhos", isCorrect: true }
+                ]
+            },
+            {
+                id: "2",
+                date: "12/05/2026",
+                name: "Simulado AMCEVALLE 2024",
+                subject: "Informática",
+                correct: 3,
+                total: 5,
+                topicsChecked: [
+                    { id: "excel-maior", isCorrect: false },
+                    { id: "windows-menus", isCorrect: true }
+                ]
+            },
+            {
+                id: "3",
+                date: "13/05/2026",
+                name: "Seridó/RN 2023",
+                subject: "Informática",
+                correct: 4,
+                total: 5,
+                topicsChecked: [
+                    { id: "windows-pastas", isCorrect: true },
+                    { id: "chrome-atalhos", isCorrect: true },
+                    { id: "excel-maior", isCorrect: true }
+                ]
+            },
+            {
+                id: "4",
+                date: "14/05/2026",
+                name: "CREA-RN 2024",
+                subject: "Língua Portuguesa",
+                correct: 8,
+                total: 10,
+                topicsChecked: [
+                    { id: "sintaxe-oracao", isCorrect: true },
+                    { id: "adjetiva-restritiva", isCorrect: true },
+                    { id: "conjuncao-entretanto", isCorrect: true },
+                    { id: "que-funcoes", isCorrect: true },
+                    { id: "sinonimos", isCorrect: false },
+                    { id: "sintaxe-oracao", isCorrect: false }
+                ]
+            },
+            {
+                id: "5",
+                date: "15/05/2026",
+                name: "CREA-RN 2024",
+                subject: "Informática",
+                correct: 6,
+                total: 10,
+                topicsChecked: [
+                    { id: "windows-menus", isCorrect: false },
+                    { id: "excel-maior", isCorrect: false },
+                    { id: "chrome-atalhos", isCorrect: true },
+                    { id: "edge-recursos", isCorrect: true },
+                    { id: "windows-pastas", isCorrect: false },
+                    { id: "seguranca-ssl", isCorrect: true },
+                    { id: "seguranca-malware", isCorrect: true },
+                    { id: "redes-ipconfig", isCorrect: true },
+                    { id: "cloud-hibrida", isCorrect: false }
+                ]
+            },
+            {
+                id: "6",
+                date: "16/05/2026",
+                name: "IFRN 2023 TAE",
+                subject: "Língua Portuguesa",
+                correct: 6,
+                total: 10,
+                topicsChecked: [
+                    { id: "sintaxe-oracao", isCorrect: true },
+                    { id: "adjetiva-restritiva", isCorrect: false },
+                    { id: "coesao-elipse", isCorrect: false },
+                    { id: "que-funcoes", isCorrect: true },
+                    { id: "regencia-implicar", isCorrect: true },
+                    { id: "agente-passiva", isCorrect: false },
+                    { id: "complemento-nominal", isCorrect: false }
+                ]
+            }
+        ];
+
+        window.state = { exams: [] };
+        let myChart = null;
+        let db = null;
+        let auth = null;
+        let user = null;
+
+        // Recupera chaves de ambiente
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'funcern-telemetry';
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+        const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // CUSTOM MODALS E ALERTS
+        window.showCustomAlert = function(msg, isSuccess = true) {
+            const alertBox = document.getElementById('customAlert');
+            const alertIcon = document.getElementById('alertIcon');
+            const alertMsg = document.getElementById('alertMessage');
+            
+            alertMsg.innerText = msg;
+            alertIcon.className = isSuccess ? 'text-brand-accent' : 'text-red-400';
+            alertIcon.innerHTML = isSuccess ? '<i class="fa-solid fa-circle-check"></i>' : '<i class="fa-solid fa-triangle-exclamation"></i>';
+
+            alertBox.classList.remove('scale-90', 'opacity-0', 'pointer-events-none');
+            alertBox.classList.add('scale-100', 'opacity-100');
+
+            setTimeout(() => {
+                alertBox.classList.remove('scale-100', 'opacity-100');
+                alertBox.classList.add('scale-90', 'opacity-0', 'pointer-events-none');
+            }, 3000);
+        };
+
+        window.showCustomConfirm = function(title, msg, onProceed) {
+            const modal = document.getElementById('customConfirmModal');
+            document.getElementById('confirmTitle').innerText = title;
+            document.getElementById('confirmMessage').innerText = msg;
+            modal.classList.remove('hidden');
+
+            const onCancel = () => {
+                modal.classList.add('hidden');
+                cleanupListeners();
+            };
+
+            const onProceedClick = () => {
+                modal.classList.add('hidden');
+                cleanupListeners();
+                onProceed();
+            };
+
+            const cleanupListeners = () => {
+                document.getElementById('btnConfirmCancel').removeEventListener('click', onCancel);
+                document.getElementById('btnConfirmProceed').removeEventListener('click', onProceedClick);
+            };
+
+            document.getElementById('btnConfirmCancel').addEventListener('click', onCancel);
+            document.getElementById('btnConfirmProceed').addEventListener('click', onProceedClick);
+        };
+
+        // SETUP FIREBASE & AUTH (RULE 1, 3)
+        async function initFirebase() {
+            const indicator = document.getElementById('syncIndicator');
+            const dot = document.getElementById('syncDot');
+            const text = document.getElementById('syncText');
+
+            if (!rawConfig) {
+                // Modo offline local fallback
+                text.innerText = "Modo Local Ativo";
+                dot.className = "fa-solid fa-circle text-zinc-500";
+                loadLocalBackup();
+                renderDashboard();
+                return;
+            }
+
+            try {
+                const firebaseConfig = JSON.parse(rawConfig);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // Autenticação (REGRA 3: Autentica primeiro antes das queries)
+                if (initialToken) {
+                    await signInWithCustomToken(auth, initialToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (loggedUser) => {
+                    user = loggedUser;
+                    if (user) {
+                        text.innerText = "Cloud Sincronizada";
+                        dot.className = "fa-solid fa-circle text-green-500 animate-none";
+                        setupFirestoreListener();
+                    }
+                });
+
+            } catch (err) {
+                text.innerText = "Erro Sincronização";
+                dot.className = "fa-solid fa-circle text-red-500";
+                loadLocalBackup();
+                renderDashboard();
+            }
+        }
+
+        // ESCOUTA FIRESTORE (RULE 1, 2: Sem filtros complexos, mapeamento estruturado)
+        function setupFirestoreListener() {
+            if (!user || !db) return;
+            const collectionRef = collection(db, 'artifacts', appId, 'users', user.uid, 'exams');
+            
+            onSnapshot(collectionRef, (snapshot) => {
+                const examsList = [];
+                snapshot.forEach(doc => {
+                    examsList.push({ id: doc.id, ...doc.data() });
+                });
+                
+                if (examsList.length > 0) {
+                    window.state.exams = examsList;
+                } else {
+                    window.state.exams = [...DEFAULT_EXAMS];
+                }
+                renderDashboard();
+            }, (error) => {
+                showCustomAlert("Erro ao ler dados da nuvem.", false);
+            });
+        }
+
+        function loadLocalBackup() {
+            const saved = localStorage.getItem('funcern_telemetry_state');
+            if (saved) {
+                try {
+                    window.state = JSON.parse(saved);
+                } catch(e) {
+                    window.state.exams = [...DEFAULT_EXAMS];
+                }
+            } else {
+                window.state.exams = [...DEFAULT_EXAMS];
+            }
+        }
+
+        function saveLocalState() {
+            localStorage.setItem('funcern_telemetry_state', JSON.stringify(window.state));
+        }
+
+        // FUNÇÃO DE PERSISTÊNCIA GENÉRICA (Escreve no Firestore ou local)
+        async function persistExam(examObj) {
+            if (user && db) {
+                const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'exams', examObj.id);
+                await setDoc(docRef, examObj);
+            } else {
+                window.state.exams.push(examObj);
+                saveLocalState();
+                renderDashboard();
+            }
+        }
+
+        async function deleteExamFromDb(id) {
+            if (user && db) {
+                const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'exams', id);
+                await deleteDoc(docRef);
+            } else {
+                window.state.exams = window.state.exams.filter(e => e.id !== id);
+                saveLocalState();
+                renderDashboard();
+            }
+        }
+
+        // ANALISADOR INTELIGENTE COM GEMINI API
+        window.analisarProvaComIA = async function() {
+            const apiKey = ""; // Injetado automaticamente pelo runtime
+            const pdfInput = document.getElementById('pdfFile');
+            const gabaritoText = document.getElementById('userGabarito').value.trim();
+            const examNameInput = document.getElementById('aiExamName').value.trim();
+            const subject = document.getElementById('aiSubject').value;
+
+            const btn = document.getElementById('btnAiProcess');
+            const spinner = document.getElementById('aiSpinner');
+            const btnText = document.getElementById('aiBtnText');
+
+            if (pdfInput.files.length === 0) {
+                showCustomAlert("Por favor, anexe o PDF do caderno de questões.", false);
+                return;
+            }
+            if (!gabaritoText) {
+                showCustomAlert("Por favor, insira o gabarito para correção.", false);
+                return;
+            }
+            if (!examNameInput) {
+                showCustomAlert("Forneça um nome para identificar esta prova.", false);
+                return;
+            }
+
+            // Ativar estado de carregamento
+            btn.disabled = true;
+            spinner.classList.remove('hidden');
+            btnText.innerText = "A Processar Caderno...";
+
+            try {
+                const file = pdfInput.files[0];
+                const base64Data = await convertFileToBase64(file);
+                
+                // Mapear tópicos ativos para orientar a IA
+                const availableTopicIds = window.SYSTEM_TOPICS[subject].map(t => t.id);
+
+                const promptInstructions = `
+                    Você é um corretor de provas especializado nos exames e padrões de editais da banca FUNCERN.
+                    Objetivo: Analise as questões do PDF fornecido para a matéria '${subject}' e compare as respostas encontradas ou deduzidas do caderno com o seguinte gabarito do usuário: '${gabaritoText}'.
+                    Importante: Atribua a cada questão identificada uma categoria correspondente estritamente a um dos seguintes identificadores (IDs): ${JSON.stringify(availableTopicIds)}.
+                    Retorne apenas um objeto JSON estruturado contendo a lista avaliada de tópicos correspondentes.
+                `;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const response = await fetchWithRetry(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { inlineData: { mimeType: "application/pdf", data: base64Data } },
+                                { text: promptInstructions }
+                            ]
+                        }],
+                        generationConfig: {
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    correct: { type: "INTEGER" },
+                                    total: { type: "INTEGER" },
+                                    topicsChecked: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                id: { type: "STRING" },
+                                                isCorrect: { type: "BOOLEAN" }
+                                            },
+                                            required: ["id", "isCorrect"]
+                                        }
+                                    }
+                                },
+                                required: ["correct", "total", "topicsChecked"]
+                            }
+                        }
+                    })
+                });
+
+                const result = await response.json();
+                const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error("Resposta da IA vazia ou mal formatada.");
+
+                const examPayload = JSON.parse(rawText);
+
+                const newExamObj = {
+                    id: Date.now().toString(),
+                    date: new Date().toLocaleDateString('pt-PT'),
+                    name: examNameInput,
+                    subject: subject,
+                    correct: examPayload.correct,
+                    total: examPayload.total,
+                    topicsChecked: examPayload.topicsChecked
+                };
+
+                await persistExam(newExamObj);
+                showCustomAlert("Análise de IA concluída e gravada na sua telemetria!");
+
+                // Limpa campos
+                pdfInput.value = "";
+                document.getElementById('fileName').innerText = "Selecionar PDF";
+                document.getElementById('userGabarito').value = "";
+                document.getElementById('aiExamName').value = "";
+
+            } catch (err) {
+                showCustomAlert("Não foi possível analisar a prova. Tente novamente.", false);
+            } finally {
+                btn.disabled = false;
+                spinner.classList.add('hidden');
+                btnText.innerText = "Processar Prova com IA";
+            }
+        };
+
+        // EXPOENTIAL BACKOFF RETRY
+        async function fetchWithRetry(url, options, retries = 5, delay = 1000) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) throw new Error("API status " + response.status);
+                return response;
+            } catch (err) {
+                if (retries <= 1) throw err;
+                await new Promise(res => setTimeout(res, delay));
+                return fetchWithRetry(url, options, retries - 1, delay * 2);
+            }
+        }
+
+        function convertFileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => {
+                    const base64Str = reader.result.split(',')[1];
+                    resolve(base64Str);
+                };
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // ATUALIZAÇÃO DO SELETOR DE ARQUIVOS
+        document.getElementById('pdfFile').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : "Selecionar PDF";
+            document.getElementById('fileName').innerText = fileName;
+        });
+
+        // EXCLUSÃO DE EXAME DO HISTÓRICO
+        window.deleteExam = function(id) {
+            showCustomConfirm("Remover Prova", "Tem certeza que deseja apagar permanentemente este registro da sua conta?", async () => {
+                await deleteExamFromDb(id);
+                showCustomAlert("Registro de prova deletado.");
+            });
+        };
+
+        // RENDERIZAÇÃO DO HISTÓRICO E GRÁFICOS
+        window.renderDashboard = function() {
+            calculateOverallMetrics();
+            renderChart();
+            renderProbabilityTable();
+            renderTimeline();
+            renderRecommendations();
+        };
+
+        let overallMetrics = {
+            totalCorrect: 0,
+            totalQuestions: 0,
+            percentage: 0,
+            topicStats: {}
+        };
+
+        function calculateOverallMetrics() {
+            overallMetrics.totalCorrect = 0;
+            overallMetrics.totalQuestions = 0;
+            overallMetrics.topicStats = {};
+
+            for (const subj in window.SYSTEM_TOPICS) {
+                window.SYSTEM_TOPICS[subj].forEach(topic => {
+                    overallMetrics.topicStats[topic.id] = {
+                        id: topic.id,
+                        name: topic.name,
+                        subject: subj,
+                        tip: topic.tip,
+                        evaluated: 0,
+                        corrects: 0
+                    };
+                });
+            }
+
+            window.state.exams.forEach(exam => {
+                overallMetrics.totalCorrect += exam.correct;
+                overallMetrics.totalQuestions += exam.total;
+
+                exam.topicsChecked.forEach(tc => {
+                    if (overallMetrics.topicStats[tc.id]) {
+                        overallMetrics.topicStats[tc.id].evaluated += 1;
+                        if (tc.isCorrect) {
+                            overallMetrics.topicStats[tc.id].corrects += 1;
+                        }
+                    }
+                });
+            });
+
+            overallMetrics.percentage = overallMetrics.totalQuestions > 0 
+                ? Math.round((overallMetrics.totalCorrect / overallMetrics.totalQuestions) * 100) 
+                : 0;
+
+            document.getElementById('metricGlobalScore').innerText = `${overallMetrics.percentage}%`;
+            document.getElementById('metricRatio').innerText = `(${overallMetrics.totalCorrect}/${overallMetrics.totalQuestions} questões)`;
+            document.getElementById('metricTotalExams').innerText = window.state.exams.length;
+        }
+
+        function renderChart() {
+            const ctx = document.getElementById('evolutionChart').getContext('2d');
+            const sortedExams = [...window.state.exams];
+            const labels = sortedExams.map(ex => ex.name);
+            const dataScores = sortedExams.map(ex => Math.round((ex.correct / ex.total) * 100));
+
+            if (myChart) {
+                myChart.destroy();
+            }
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Desempenho (%)',
+                        data: dataScores,
+                        borderColor: '#deff9a',
+                        backgroundColor: 'rgba(222, 255, 154, 0.05)',
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true,
+                        pointBackgroundColor: '#deff9a'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: '#27272a' },
+                            ticks: { color: '#a1a1aa' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#a1a1aa' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderProbabilityTable() {
+            const container = document.getElementById('probabilityTablesContainer');
+            container.innerHTML = '';
+
+            const list = Object.values(overallMetrics.topicStats);
+            const activeTopics = list.filter(t => t.evaluated > 0);
+            const totalEvaluations = activeTopics.reduce((acc, curr) => acc + curr.evaluated, 0);
+
+            const tableData = activeTopics.map(t => {
+                const occurrenceRatio = totalEvaluations > 0 ? (t.evaluated / totalEvaluations) : 0;
+                const probability = Math.min(Math.round(occurrenceRatio * 200), 100); 
+                const accuracy = t.evaluated > 0 ? Math.round((t.corrects / t.evaluated) * 100) : 0;
+                const priorityScore = (100 - accuracy) * (probability / 100);
+
+                let priorityLabel = 'Baixa';
+                let priorityClass = 'bg-green-950 text-green-400 border border-green-800';
+
+                if (priorityScore > 40) {
+                    priorityLabel = 'Crítica';
+                    priorityClass = 'bg-red-950 text-red-400 border border-red-800';
+                } else if (priorityScore > 15) {
+                    priorityLabel = 'Média';
+                    priorityClass = 'bg-yellow-950 text-yellow-400 border border-yellow-800';
+                }
+
+                return { ...t, probability, accuracy, priorityLabel, priorityClass, priorityScore };
+            });
+
+            const disciplines = ["Língua Portuguesa", "Informática"];
+
+            // Define o Tópico Crítico de forma global
+            if (tableData.length > 0) {
+                const sortedGlobal = [...tableData].sort((a, b) => b.priorityScore - a.priorityScore);
+                if (sortedGlobal[0].priorityScore > 15) {
+                    document.getElementById('metricCriticalTopic').innerText = sortedGlobal[0].name;
+                    document.getElementById('metricCriticalTopic').className = 'text-sm font-bold text-red-400 truncate max-w-full';
+                } else {
+                    document.getElementById('metricCriticalTopic').innerText = 'Nenhum gap crítico';
+                    document.getElementById('metricCriticalTopic').className = 'text-sm font-bold text-green-400 truncate max-w-full';
+                }
+            } else {
+                document.getElementById('metricCriticalTopic').innerText = 'Nenhum gap crítico';
+                document.getElementById('metricCriticalTopic').className = 'text-sm font-bold text-green-400 truncate max-w-full';
+            }
+
+            let hasData = false;
+
+            disciplines.forEach(disc => {
+                // Filtra e ordena os tópicos por prioridade (hierarquia decrescente)
+                const discTopics = tableData
+                    .filter(t => t.subject === disc)
+                    .sort((a, b) => b.priorityScore - a.priorityScore);
+
+                if (discTopics.length > 0) {
+                    hasData = true;
+                    
+                    let tableHtml = `
+                        <div class="space-y-3 bg-zinc-900/20 p-4 rounded-xl border border-brand-border/40">
+                            <h3 class="text-xs font-bold text-brand-accent flex items-center gap-2 border-b border-brand-border pb-2 uppercase tracking-wider">
+                                <i class="fa-solid ${disc === 'Língua Portuguesa' ? 'fa-file-lines' : 'fa-laptop-code'}"></i>
+                                ${disc}
+                            </h3>
+                            <div class="overflow-x-auto custom-scrollbar">
+                                <table class="w-full text-left border-collapse min-w-[500px]">
+                                    <thead>
+                                        <tr class="border-b border-brand-border/40 text-[10px] text-brand-textMuted uppercase font-mono">
+                                            <th class="py-2 px-3">Tópico / Assunto</th>
+                                            <th class="py-2 px-3 text-center">Frequência</th>
+                                            <th class="py-2 px-3 text-center">Probabilidade</th>
+                                            <th class="py-2 px-3 text-center">Precisão</th>
+                                            <th class="py-2 px-3 text-right">Prioridade</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                    `;
+
+                    discTopics.forEach(row => {
+                        tableHtml += `
+                            <tr class="border-b border-brand-border/30 text-xs hover:bg-zinc-900/50 transition">
+                                <td class="py-3 px-3 font-semibold text-white">
+                                    ${row.name}
+                                </td>
+                                <td class="py-3 px-3 text-center font-mono text-[11px]">${row.evaluated} vezes</td>
+                                <td class="py-3 px-3 text-center font-mono text-[11px]">${row.probability}%</td>
+                                <td class="py-3 px-3 text-center">
+                                    <span class="font-mono text-[11px] ${row.accuracy < 70 ? 'text-red-400' : 'text-green-400'}">${row.accuracy}%</span>
+                                </td>
+                                <td class="py-3 px-3 text-right">
+                                    <span class="px-2 py-0.5 text-[9px] font-bold rounded uppercase ${row.priorityClass}">
+                                        ${row.priorityLabel}
+                                    </span>
+                                </td>
+                            </tr>
+                        `;
+                    });
+
+                    tableHtml += `
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += tableHtml;
+                }
+            });
+
+            if (!hasData) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-brand-textMuted text-xs font-mono uppercase">
+                        [ Dados insuficientes ]
+                    </div>
+                `;
+            }
+        }
+
+        function renderTimeline() {
+            const timeline = document.getElementById('examsTimeline');
+            timeline.innerHTML = '';
+            const sorted = [...window.state.exams].reverse();
+
+            sorted.forEach(ex => {
+                const pct = Math.round((ex.correct / ex.total) * 100);
+                const colorClass = pct >= 80 ? 'border-green-500' : (pct >= 60 ? 'border-yellow-500' : 'border-red-500');
+                const badgeColor = pct >= 80 ? 'bg-green-950 text-green-400' : (pct >= 60 ? 'bg-yellow-950 text-yellow-400' : 'bg-red-950 text-red-400');
+
+                timeline.innerHTML += `
+                    <div class="p-4 bg-zinc-950 border-l-4 ${colorClass} rounded-r-xl flex justify-between items-center hover:bg-zinc-900 transition gap-4">
+                        <div class="min-w-0">
+                            <span class="text-[10px] text-brand-textMuted font-mono block">${ex.date} — ${ex.subject}</span>
+                            <h4 class="font-bold text-white text-sm truncate">${ex.name}</h4>
+                            <span class="text-xs text-brand-textMuted">Tópicos: ${ex.topicsChecked?.length || 0}</span>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="px-2.5 py-1 text-xs font-mono font-bold rounded-lg ${badgeColor}">${pct}%</span>
+                            <button onclick="deleteExam('${ex.id}')" class="text-brand-textMuted hover:text-red-400 transition p-1">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function renderRecommendations() {
+            const container = document.getElementById('recommendationsContainer');
+            container.innerHTML = '';
+
+            const list = Object.values(overallMetrics.topicStats);
+            const criticalGaps = list
+                .filter(t => t.evaluated > 0 && t.corrects < t.evaluated)
+                .sort((a, b) => (a.corrects / a.evaluated) - (b.corrects / b.evaluated));
+
+            if (criticalGaps.length === 0) {
+                container.innerHTML = `
+                    <div class="p-4 border border-green-900/50 bg-green-950/20 rounded-xl text-xs text-green-400 leading-relaxed">
+                        <i class="fa-solid fa-circle-check text-sm mr-2"></i>
+                        Nenhuma lacuna crítica registrada de momento. Excelente consistência!
+                    </div>
+                `;
+                return;
+            }
+
+            criticalGaps.slice(0, 3).forEach((gap, index) => {
+                container.innerHTML += `
+                    <div class="p-4 bg-zinc-950 border border-brand-border rounded-xl space-y-2">
+                        <span class="text-[10px] font-bold text-red-400 uppercase tracking-wider block">
+                            <i class="fa-solid fa-triangle-exclamation"></i> Prioridade de Foco #${index + 1}
+                        </span>
+                        <h4 class="text-sm font-bold text-white leading-tight">${gap.name}</h4>
+                        <p class="text-xs text-brand-textMuted leading-relaxed">${gap.tip}</p>
+                    </div>
+                `;
+            });
+        }
+
+        // BACKUPS LOCAIS (JSON)
+        window.exportState = function() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(window.state));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `telemetria_backup_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        };
+
+        window.triggerImport = function() {
+            document.getElementById('importFile').click();
+        };
+
+        window.importState = function(event) {
+            const fileReader = new FileReader();
+            fileReader.onload = async function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && Array.isArray(parsed.exams)) {
+                        window.state = parsed;
+                        
+                        if (user && db) {
+                            for (const exam of window.state.exams) {
+                                await persistExam(exam);
+                            }
+                        } else {
+                            saveLocalState();
+                            renderDashboard();
+                        }
+                        showCustomAlert("Base de dados importada com sucesso!");
+                    } else {
+                        showCustomAlert("Ficheiro inválido.", false);
+                    }
+                } catch (err) {
+                    showCustomAlert("Erro na interpretação do JSON.", false);
+                }
+            }
+            fileReader.readAsText(event.target.files[0]);
+        };
+
+        // Roda a inicialização geral
+        initFirebase();
+
+    </script>
+</body>
+</html>
